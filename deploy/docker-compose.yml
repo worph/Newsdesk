@@ -61,6 +61,11 @@ services:
   # so Newsdesk is its only door — see docs/browser-publishing.md section 12.
   browser:
     profiles: ["browser"]
+    # 1.1.7 or newer: before it, the image answered Beacon's UDP discovery
+    # unconditionally under the name it hard-codes, `browser-mcp`. Any other
+    # browser-mcp on the same network — a shared one, another app's sidecar —
+    # then announces the same name and the aggregator keeps whichever replied
+    # last. Since 1.1.7 discovery is opt-in, and this stack leaves it off.
     image: ghcr.io/worph/browser-mcp:latest
     container_name: newsdesk-browser
     restart: unless-stopped
@@ -70,12 +75,17 @@ services:
     environment:
       VNC_RESOLUTION: "${BROWSER_RESOLUTION:-1440x900x24}"
       MCP_PORT: "9746"
+      # Off. The desk holds this container's URL in its browser engine config
+      # and calls it directly; it is never looked up through an aggregator.
+      BEACON_DISCOVERY_PORT: "0"
       # Reap Chrome quickly. Logins survive in the profile volume below, so a
       # cold start costs seconds and most of the day nothing is running.
       IDLE_TTL_MS: "${BROWSER_IDLE_TTL_MS:-900000}"
     volumes:
       # The logged-in sessions. Without this every image update signs the
-      # browser out of every destination — the one expensive thing here.
+      # browser out of every destination — the one expensive thing here. From
+      # 1.1.8 the image declares no VOLUME of its own, so this line is the only
+      # thing keeping the profile across a recreate.
       - browser-profile:/data/chrome-profile
 
 volumes:

@@ -197,19 +197,35 @@ services:
   # is an unauthenticated browser-control API in front of every destination the
   # profile is signed into. See docs/browser-publishing.md section 12.
   newsdesk-browser:
-    # 1.1.5 is the floor, not a preference. It is the first release with the tab
-    # registry (`/api/pages`) the desk opens a tab through, with `hover` — which
-    # a recipe needs to reach any control that appears under the pointer — and
-    # with the per-tab screencast the live view prefers. `1.1.4` has none of the
-    # three, which is also why the shared `browsermcp` on this box cannot stand
-    # in for this container.
-    image: ghcr.io/worph/browser-mcp:1.1.5
+    # 1.1.7 is the floor, and the reason is Beacon rather than features. Up to
+    # 1.1.6 the image answered Beacon's UDP discovery unconditionally, announcing
+    # the name it hard-codes: `browser-mcp` — which is also what the box-wide
+    # `browsermcp` container announces. Two servers with one name on the same
+    # network is a collision the aggregator resolves by keeping whichever
+    # answered last, so half the time `browser-mcp` in Beacon meant the shared
+    # browser and half the time it meant this one. From 1.1.7 discovery is
+    # opt-in, and it is left off below — same as Touchstone's audit sidecar,
+    # which is the other private browser on this box.
+    #
+    # 1.1.5 remains the feature floor: first release with the tab registry
+    # (`/api/pages`) the desk opens a tab through, with `hover` — which a recipe
+    # needs to reach any control that appears under the pointer — and with the
+    # per-tab screencast the live view prefers. `1.1.4` has none of the three,
+    # which is also why the shared `browsermcp` cannot stand in for this
+    # container even when Beacon points at it.
+    image: ghcr.io/worph/browser-mcp:1.1.8
     container_name: newsdesk-browser
     restart: unless-stopped
     shm_size: "2gb"
     environment:
       VNC_RESOLUTION: "1440x900x24"
       MCP_PORT: "9746"
+      # Beacon discovery off — the image's own default since 1.1.7, named here
+      # so the intent survives an image bump. The desk reaches this container by
+      # URL (the `browser_engines` entry, `http://newsdesk-browser:9746`), never
+      # through an aggregator, so announcing buys nothing and costs the name
+      # clash above.
+      BEACON_DISCOVERY_PORT: "0"
       # Logins live in the volume below, so reaping Chrome costs a cold start
       # and nothing else. Most of the day this container holds no browser.
       IDLE_TTL_MS: "900000"
@@ -221,6 +237,9 @@ services:
       TZ: $TZ
     volumes:
       # The signed-in sessions. The one thing here that is expensive to rebuild.
+      # Required, not optional: 1.1.8 dropped the image's own VOLUME directive,
+      # so an instance that mounts nothing here gets a cold profile on every
+      # recreate and signs itself out of every destination.
       - /DATA/AppData/newsdesk/browser-profile/:/data/chrome-profile
     networks:
       - pcs
