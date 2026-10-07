@@ -287,13 +287,13 @@ x-casaos:
   tags: ["automation", "personal"]
   developer: worph
   store_app_id: newsdesk
-  # Served straight out of this repo (deploy/icon.png, deploy/thumbnail.png) —
+  # Served straight out of this repo (Apps/Newsdesk/icon.png, thumbnail.png) —
   # the app owns its own artwork, so the tile is not waiting on Newsdesk landing
   # in the Yundera AppStore. jsDelivr caches a branch ref for a while; bump to a
   # tag (@v0.1.0) once the artwork stops changing. Both files are generated from
   # the .svg sources beside them: rsvg-convert -w 512 -h 512 -o icon.png icon.svg
-  icon: https://cdn.jsdelivr.net/gh/worph/Newsdesk@main/deploy/icon.png
-  thumbnail: https://cdn.jsdelivr.net/gh/worph/Newsdesk@main/deploy/thumbnail.png
+  icon: https://cdn.jsdelivr.net/gh/worph/Newsdesk@main/Apps/Newsdesk/icon.png
+  thumbnail: https://cdn.jsdelivr.net/gh/worph/Newsdesk@main/Apps/Newsdesk/thumbnail.png
   title:
     en_us: Newsdesk
   tagline:

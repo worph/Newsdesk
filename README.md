@@ -10,6 +10,28 @@ anything get published.
 
 ---
 
+## Installing — this repo is its own app store
+
+`Apps/Newsdesk/` holds the store entry (`docker-compose.yml` with its `x-casaos` block, icon,
+thumbnail), laid out like any CasaOS / Maison store, with `store.json` at the root naming it.
+So the repo's own archive *is* a one-app store. Add it as a store source in Maison
+(Settings → app-store sources, or `APPSTORE_URL`):
+
+```
+https://github.com/worph/Newsdesk/archive/refs/heads/main.zip
+```
+
+or deep-link straight to the app without adding the source:
+
+```
+/store/github.com/worph/Newsdesk/archive/refs/heads/main.zip/-/Apps/Newsdesk
+```
+
+Artwork is served from this repo through jsDelivr (`@main`), so it only resolves once pushed.
+Releases still go **tag, then bump the image in `Apps/Newsdesk/docker-compose.yml`**.
+
+---
+
 ## What it is
 
 Newsdesk is the **spine** of a news pipeline: registry, deduplication, placement, drafting,
