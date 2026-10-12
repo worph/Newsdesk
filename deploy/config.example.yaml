@@ -239,7 +239,7 @@ outlets:
   #   driver: mcp
   #   voice: internal-tech
   #   endpoint: beacon
-  #   tool: nextcloud-talk-mcp__talk_send_message
+  #   tool: nextcloud-mcp__talk_send_message
   #   destination_key: token
   #   args:
   #     token: "zyqsdmhx"

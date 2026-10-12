@@ -58,7 +58,7 @@ Three ports, all external, all pluggable:
 |---|---|---|
 | **Ingest** | free-text reports | authenticated `POST /api/v1/filings` — n8n owns the credentials and the protocols |
 | **Inference** | text in, JSON/text out | `claude-code__query_claude` over MCP via Beacon |
-| **Delivery** | rendered payloads | MCP tool calls via Beacon (`discord-mcp`, `telegram-mcp`, `nextcloud-talk-mcp`) |
+| **Delivery** | rendered payloads | MCP tool calls via Beacon (`discord-mcp`, `telegram-mcp`, `nextcloud-mcp`) |
 
 **Newsdesk holds no third-party credentials.** No GitHub token, no Discord token, no Telegram
 token, no LLM API key. Every credential stays where it already lives — in n8n and in the MCP

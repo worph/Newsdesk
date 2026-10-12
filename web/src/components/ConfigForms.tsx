@@ -586,6 +586,9 @@ const KNOWN_DESTINATION_ARG: Record<string, string> = {
   'discord-mcp__send_message': 'channelId',
   'telegram-mcp__send_message': 'chatId',
   'telegram-mcp__send_photo': 'chatId',
+  'nextcloud-mcp__talk_send_message': 'token',
+  // Pre-merge name: nextcloud-mcp served Talk as a separate server until its
+  // Talk tools moved onto /mcp. Kept so outlets saved before then still validate.
   'nextcloud-talk-mcp__talk_send_message': 'token',
 }
 
