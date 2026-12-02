@@ -13,11 +13,12 @@ name: newsdesk
 services:
   # ── AppShield sidecar (public) ──────────────────────────────────────
   newsdesk:
-    image: ghcr.io/yundera/appshield:2.0.9
+    image: ghcr.io/nsl-sh/appshield:5.1.1
     container_name: newsdesk
-    # AppShield builds its OIDC redirect URIs from os.hostname(), and the
-    # auth-registrar attests the app name via the container's PTR record —
-    # container_name and hostname must both equal the app name.
+    # The gate's hostname is its APP_NAME (cookie name, assertion audience), and
+    # its container name is where the provider POSTs back-channel logout
+    # (http://<container_name>/AppShield/sso/backchannel-logout) and what
+    # NEWSDESK_TRUSTED_GATE below names: both the app id.
     hostname: newsdesk
     restart: unless-stopped
     user: "root"
@@ -72,8 +73,28 @@ services:
       BACKEND_HOST: "newsdesk-backend"
       BACKEND_PORT: "8080"
       LISTEN_PORT: "80"
-      OIDC_REGISTRAR_URL: "http://auth-registrar:9092"
-      REDIRECT_HOST_SUFFIXES: "${APP_DOMAIN},${APP_PUBLIC_IP_DASH}.nip.io,${APP_PUBLIC_IP_DASH}.sslip.io"
+      # SSO: a client of this app's own, which Maison registers at the box's
+      # provider from x-compose-app.oidc below and writes into the app's .env
+      # (AppShield 5.x static mode). Where the box has no SSO they are empty and
+      # the gate protects the app with PASSWORD. (5.x refuses to boot on a
+      # non-empty OIDC_REGISTRAR_URL: it must not come back here.)
+      OIDC_ISSUER_URL: "${OIDC_ISSUER_URL:-}"
+      OIDC_CLIENT_ID: "${OIDC_CLIENT_ID:-}"
+      OIDC_CLIENT_SECRET: "${OIDC_CLIENT_SECRET:-}"
+      # Set only by a deployment that reaches its provider on a private address.
+      OIDC_INTERNAL_ISSUER_URL: "${OIDC_INTERNAL_ISSUER_URL:-}"
+      # `groups` is no longer a default in 5.0; Dex (the box's provider) has it.
+      OIDC_SCOPES: "openid,profile,email,groups"
+      # Break-glass login while SSO is unavailable; the only login without SSO.
+      # Without a value (a platform that ignores x-compose-app) the gate
+      # generates one and prints it in its log.
+      PASSWORD: "${APPSHIELD_PASSWORD:-}"
+      # Every address the app is served at, primary first (Maison sets it).
+      PUBLIC_URL: "${APP_URLS:-}"
+    volumes:
+      # The gate's own state (sessions.json): without it every restart signs
+      # everyone out.
+      - /DATA/AppData/newsdesk/gate:/data
     depends_on:
       - newsdesk-backend
     networks:
@@ -159,7 +180,8 @@ services:
   # Delete this service if you do not want the desk administrable by an agent.
   # Nothing else depends on it, and the endpoint stays shut without the token.
   newsdesk-mcp:
-    image: ghcr.io/worph/beaconify:latest
+    # Pinned like every other image here: `latest` would move under an install.
+    image: ghcr.io/worph/beaconify:1.0.3
     container_name: newsdesk-mcp
     restart: unless-stopped
     expose:
@@ -374,3 +396,27 @@ x-casaos:
 
 x-compose-app:
   webui-host: newsdesk-${domain}
+  # The gate's OIDC client: Maison registers it with these paths on every
+  # address of the app, and writes OIDC_ISSUER_URL / OIDC_CLIENT_ID /
+  # OIDC_CLIENT_SECRET into the app's .env. Nothing is written on a box
+  # without SSO.
+  oidc:
+    callbacks: [/AppShield/sso/callback]
+    post_logout: [/AppShield/logged-out]
+    backchannel_logout: /AppShield/sso/backchannel-logout
+    scopes: [openid, profile, email, groups]
+  secrets:
+    # The AppShield gate's fallback password (see its PASSWORD).
+    APPSHIELD_PASSWORD: password:24
+  credentials:
+    - label:
+        en_us: App password
+      username: admin
+      password: ${APPSHIELD_PASSWORD}
+      note:
+        en_us: Signs in to this app. On a server with single sign-on, use that instead. This password then works only while single sign-on is unavailable.
+      # Behind SSO nobody needs it on the first click: tile menu only. Without SSO, Maison shows it anyway.
+      prompt: false
+      # The gate reads PASSWORD on every start, so .env plus a recreate is the change.
+      change:
+        apply: env
