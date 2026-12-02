@@ -21,54 +21,13 @@ services:
     # NEWSDESK_TRUSTED_GATE below names: both the app id.
     hostname: newsdesk
     restart: unless-stopped
-    user: "root"
+    # Numeric: the 5.x image is built FROM scratch and has no /etc/passwd, so a
+    # user *name* ("root") fails at container start. Root keeps /data writable.
+    user: "0:0"
+    # Routed by x-compose-app.routes, not by labels of its own: that is what
+    # gives the gate APP_URLS, and so its OIDC client.
     expose:
       - "80"
-    labels:
-      # Ordered `handle` blocks, first match wins: the PWA identity files go
-      # STRAIGHT to the backend, everything else through the gate above.
-      #
-      # Why the bypass exists. Chrome does not draw the Android launcher icon
-      # itself — on install it sends the manifest and icon URLs to Google's
-      # WebAPK minting server, which fetches them from the public internet with
-      # no session of ours. Behind AppShield that fetch is a 302 to the OIDC
-      # login, minting fails, and Android falls back to a bookmark shortcut
-      # stamped with the small Chrome badge in the corner. Serving these two
-      # paths anonymously is what makes the install a real WebAPK with the real
-      # icon. (MetaWatch does the same thing for /health; same mechanism.)
-      #
-      # Nothing here is a secret: the manifest is app metadata and the icons are
-      # in the public repo. `/icon*` also lets an unknown /icon… path fall to the
-      # SPA's index.html, which is likewise public code — no data reachable
-      # without a session either way, since the whole API stays behind the gate.
-      # ---- newsdesk-${APP_DOMAIN} (gateway TLS) ----
-      caddy_0: newsdesk-${APP_DOMAIN}
-      caddy_0.import: gateway_tls
-      caddy_0.0_handle: "/manifest.webmanifest"
-      caddy_0.0_handle.reverse_proxy: "newsdesk-backend:8080"
-      caddy_0.1_handle: "/icon*"
-      caddy_0.1_handle.reverse_proxy: "newsdesk-backend:8080"
-      caddy_0.2_handle: ""
-      caddy_0.2_handle.reverse_proxy: "{{upstreams 80}}"
-
-      # ---- newsdesk-IP.nip.io (gateway TLS) ----
-      caddy_1: newsdesk-${APP_PUBLIC_IP_DASH}.nip.io
-      caddy_1.import: gateway_tls
-      caddy_1.0_handle: "/manifest.webmanifest"
-      caddy_1.0_handle.reverse_proxy: "newsdesk-backend:8080"
-      caddy_1.1_handle: "/icon*"
-      caddy_1.1_handle.reverse_proxy: "newsdesk-backend:8080"
-      caddy_1.2_handle: ""
-      caddy_1.2_handle.reverse_proxy: "{{upstreams 80}}"
-
-      # ---- newsdesk-IP.sslip.io (Let's Encrypt) ----
-      caddy_2: newsdesk-${APP_PUBLIC_IP_DASH}.sslip.io
-      caddy_2.0_handle: "/manifest.webmanifest"
-      caddy_2.0_handle.reverse_proxy: "newsdesk-backend:8080"
-      caddy_2.1_handle: "/icon*"
-      caddy_2.1_handle.reverse_proxy: "newsdesk-backend:8080"
-      caddy_2.2_handle: ""
-      caddy_2.2_handle.reverse_proxy: "{{upstreams 80}}"
     environment:
       BACKEND_HOST: "newsdesk-backend"
       BACKEND_PORT: "8080"
@@ -91,6 +50,17 @@ services:
       PASSWORD: "${APPSHIELD_PASSWORD:-}"
       # Every address the app is served at, primary first (Maison sets it).
       PUBLIC_URL: "${APP_URLS:-}"
+      # The PWA identity files, served without a session. Chrome does not draw
+      # the Android launcher icon itself: on install it sends the manifest and
+      # icon URLs to Google's WebAPK minting server, which fetches them from the
+      # public internet with no session of ours. Behind the gate that fetch is a
+      # 302 to the login, minting fails, and Android falls back to a bookmark
+      # shortcut stamped with the small Chrome badge. Nothing here is a secret:
+      # the manifest is app metadata and the icons are in the public repo.
+      # Entries match whole path segments, so each icon file is named (the files
+      # in server/public/). This used to be Caddy `handle` blocks straight to
+      # the backend; routes carry no path dispatch, so the gate does it now.
+      ALLOWED_PATHS: "manifest.webmanifest,icon.svg,icon-192.png,icon-512.png,icon-maskable.svg,icon-maskable-192.png,icon-maskable-512.png"
     volumes:
       # The gate's own state (sessions.json): without it every restart signs
       # everyone out.
@@ -395,7 +365,11 @@ x-casaos:
         Backup is copying one file.
 
 x-compose-app:
-  webui-host: newsdesk-${domain}
+  # How the app is reached, stated without a domain or a proxy: the box's
+  # routing setting decides. The first route is the web UI (APP_URL / APP_URLS,
+  # which the gate's OIDC client is registered on).
+  routes:
+    - { service: newsdesk, name: newsdesk, upstream-port: 80 }
   # The gate's OIDC client: Maison registers it with these paths on every
   # address of the app, and writes OIDC_ISSUER_URL / OIDC_CLIENT_ID /
   # OIDC_CLIENT_SECRET into the app's .env. Nothing is written on a box
